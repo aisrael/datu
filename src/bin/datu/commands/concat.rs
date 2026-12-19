@@ -13,6 +13,8 @@ use eyre::bail;
 use indicatif::ProgressBar;
 use indicatif::ProgressStyle;
 
+use crate::commands::metadata::MetadataArgs;
+
 /// Arguments for the `datu concat` command.
 #[derive(Args)]
 pub struct ConcatArgs {
@@ -60,6 +62,8 @@ pub struct ConcatArgs {
         help = "Parquet output compression codec: none, null, snappy, gzip, zstd, brotli, lz4, or lz4_raw (case-insensitive; \"null\" is an alias for \"none\"). Only applies when concatenating to Parquet output. Default: none."
     )]
     pub output_parquet_compression: ParquetCompression,
+    #[command(flatten)]
+    pub metadata: MetadataArgs,
     #[arg(
         long,
         value_parser = clap::value_parser!(bool),
@@ -147,6 +151,7 @@ pub async fn concat(args: ConcatArgs) -> Result<()> {
         args.json_pretty,
         args.output_avro_compression,
         args.output_parquet_compression,
+        &args.metadata.to_options(),
         Some(progress.clone()),
     )
     .await;
@@ -262,6 +267,7 @@ mod tests {
             json_pretty: false,
             output_avro_compression: AvroCompression::None,
             output_parquet_compression: ParquetCompression::None,
+            metadata: MetadataArgs::default(),
             input_headers: None,
         }
     }

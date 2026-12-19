@@ -110,6 +110,8 @@ read("table.parquet") |> select(:id, :email) |> write("table.csv")
 | `--json-pretty` | When converting to JSON, format output with indentation and newlines. Ignored for other output formats. |
 | `--output-avro-compression <CODEC>` | Avro output compression codec: `none`, `null`, `deflate`, or `snappy`. Case-insensitive; `null` is an alias for `none`. Only applies when converting to Avro output. Default: `none`. |
 | `--output-parquet-compression <CODEC>` | Parquet output compression codec: `none`, `null`, `snappy`, `gzip`, `zstd`, `brotli`, `lz4`, or `lz4_raw`. Case-insensitive; `null` is an alias for `none`. Only applies when converting to Parquet output. Default: `none`. |
+| `--metadata <KEY:VALUE>` | Add a metadata entry to the Parquet output. Use `KEY:VALUE` or `KEY=VALUE`; the first `:` or `=` ends the key. Can be repeated. Keeps the other metadata of the input file. Not allowed for other output formats. |
+| `--metadata-file <PATH>` | Read metadata from a flat JSON, YAML (`.yaml`, `.yml`) or `.properties` file. Nested values are an error. Replaces all metadata of the input file. Can be repeated. `--metadata` entries override it. |
 | `--input-headers [BOOL]` | For CSV input: whether the first row is a header. Default: `true` when omitted. Use `--input-headers=false` for headerless CSV. |
 
 **Examples:**
@@ -129,6 +131,9 @@ datu convert data.parquet data.avro --output-avro-compression snappy
 
 # Parquet to Parquet with Zstd compression
 datu convert data.parquet compressed.parquet --output-parquet-compression zstd
+
+# CSV to Parquet, storing constant values as file metadata
+datu convert data.csv data.parquet --metadata source:crm --metadata-file meta.yaml
 
 # Avro to CSV, only specific columns
 datu convert events.avro events.csv --select id,timestamp,user_id
@@ -551,6 +556,8 @@ datu concat <INPUT>... <OUTPUT> [OPTIONS]
 | `--json-pretty` | When concatenating to JSON, format output with indentation and newlines. Ignored for other output formats. |
 | `--output-avro-compression <CODEC>` | Avro output compression codec: `none`, `null`, `deflate`, or `snappy`. Case-insensitive; `null` is an alias for `none`. Only applies when concatenating to Avro output. Default: `none`. |
 | `--output-parquet-compression <CODEC>` | Parquet output compression codec: `none`, `null`, `snappy`, `gzip`, `zstd`, `brotli`, `lz4`, or `lz4_raw`. Case-insensitive; `null` is an alias for `none`. Only applies when concatenating to Parquet output. Default: `none`. |
+| `--metadata <KEY:VALUE>` | Add a metadata entry to the Parquet output. Use `KEY:VALUE` or `KEY=VALUE`; the first `:` or `=` ends the key. Can be repeated. Keeps the other metadata of the input file. Not allowed for other output formats. |
+| `--metadata-file <PATH>` | Read metadata from a flat JSON, YAML (`.yaml`, `.yml`) or `.properties` file. Nested values are an error. Replaces all metadata of the input file. Can be repeated. `--metadata` entries override it. |
 | `--input-headers [BOOL]` | For CSV input: whether the first row is a header. Default: `true` when omitted. Use `--input-headers=false` for headerless CSV. |
 
 **Examples:**
@@ -600,6 +607,8 @@ datu split <INPUT> [OUTPUT] [OPTIONS]
 | `--json-pretty` | When splitting to JSON, format output with indentation and newlines. Ignored for other output formats. |
 | `--output-avro-compression <CODEC>` | Avro output compression codec: `none`, `null`, `deflate`, or `snappy`. Case-insensitive; `null` is an alias for `none`. Only applies when splitting to Avro output. Default: `none`. |
 | `--output-parquet-compression <CODEC>` | Parquet output compression codec: `none`, `null`, `snappy`, `gzip`, `zstd`, `brotli`, `lz4`, or `lz4_raw`. Case-insensitive; `null` is an alias for `none`. Only applies when splitting to Parquet output. Default: `none`. |
+| `--metadata <KEY:VALUE>` | Add a metadata entry to the Parquet output. Use `KEY:VALUE` or `KEY=VALUE`; the first `:` or `=` ends the key. Can be repeated. Keeps the other metadata of the input file. Not allowed for other output formats. |
+| `--metadata-file <PATH>` | Read metadata from a flat JSON, YAML (`.yaml`, `.yml`) or `.properties` file. Nested values are an error. Replaces all metadata of the input file. Can be repeated. `--metadata` entries override it. |
 | `--input-headers [BOOL]` | For CSV input: whether the first row is a header. Default: `true` when omitted. Use `--input-headers=false` for headerless CSV. |
 
 **Examples:**

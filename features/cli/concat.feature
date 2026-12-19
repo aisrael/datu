@@ -68,3 +68,10 @@ Feature: Concat
     Given a file "fixtures/file2.avro"
     When I run `datu concat fixtures/file1.avro fixtures/file2.avro $TEMPDIR/mismatch.parquet`
     Then the command should fail
+
+  Scenario: Concat two Avro files into Parquet with --metadata
+    Given a file "fixtures/concat_part1.avro"
+    Given a file "fixtures/concat_part2.avro"
+    When I run `datu concat fixtures/concat_part1.avro fixtures/concat_part2.avro $TEMPDIR/all_meta.parquet --metadata source:unit-test`
+    Then the command should succeed
+    And the file "$TEMPDIR/all_meta.parquet" should have Parquet metadata "source" = "unit-test"

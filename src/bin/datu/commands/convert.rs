@@ -11,6 +11,8 @@ use eyre::Result;
 use indicatif::ProgressBar;
 use indicatif::ProgressStyle;
 
+use crate::commands::metadata::MetadataArgs;
+
 /// Arguments for the `datu convert` command.
 #[derive(Args)]
 pub struct ConvertArgs {
@@ -65,6 +67,8 @@ pub struct ConvertArgs {
         help = "Parquet output compression codec: none, null, snappy, gzip, zstd, brotli, lz4, or lz4_raw (case-insensitive; \"null\" is an alias for \"none\"). Only applies when converting to Parquet output. Default: none."
     )]
     pub output_parquet_compression: ParquetCompression,
+    #[command(flatten)]
+    pub metadata: MetadataArgs,
     #[arg(
         long,
         value_parser = clap::value_parser!(bool),
@@ -92,6 +96,7 @@ pub async fn convert(args: ConvertArgs) -> eyre::Result<()> {
         .json_pretty(args.json_pretty)
         .avro_compression(args.output_avro_compression)
         .parquet_compression(args.output_parquet_compression)
+        .metadata(args.metadata.to_options())
         .progress(Some(progress.clone()));
 
     if let Some(spec) = select_spec {
@@ -210,6 +215,7 @@ mod tests {
             json_pretty: false,
             output_avro_compression: AvroCompression::None,
             output_parquet_compression: ParquetCompression::None,
+            metadata: MetadataArgs::default(),
             input_headers: None,
         }
     }
@@ -416,6 +422,7 @@ mod tests {
         let (output_path_buf, output_path) = temp_output_path(&temp_dir, "table_zstd.parquet");
         let args = ConvertArgs {
             output_parquet_compression: ParquetCompression::Zstd,
+            metadata: MetadataArgs::default(),
             ..convert_args_for_tests("fixtures/table.parquet", output_path, None, None)
         };
 

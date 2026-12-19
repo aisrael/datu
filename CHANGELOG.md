@@ -14,6 +14,11 @@
 
 ### Highlights
 
+- **Parquet metadata**: `datu convert`, `concat` and `split` accept `--metadata KEY:VALUE` and
+  `--metadata-file PATH` (JSON, YAML or `.properties`, flat only) to write key/value metadata to
+  Parquet output. Parquet input keeps its metadata. `--metadata-file` replaces it; `--metadata`
+  overrides single keys.
+
 - **JSON Lines**: New `jsonl` file type (`.jsonl`, `.ndjson`) for input and output.
 
 - **`datu-wasm` crate**: New workspace member compiling schema-inspection, metadata-inspection,

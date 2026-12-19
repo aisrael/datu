@@ -53,6 +53,7 @@ async fn test_dataframe_steps_parquet_tail_to_csv() {
         pretty: None,
         avro_compression: AvroCompression::None,
         parquet_compression: ParquetCompression::None,
+        metadata: crate::pipeline::metadata::FileMetadata::new(),
     };
     DataframeCsvWriter { args: write_args }
         .execute(Box::new(source))
@@ -229,6 +230,7 @@ async fn test_dataframe_to_record_batch_record_batch_avro_writer() {
         pretty: None,
         avro_compression: AvroCompression::None,
         parquet_compression: ParquetCompression::None,
+        metadata: crate::pipeline::metadata::FileMetadata::new(),
     };
     RecordBatchAvroWriter { args: write_args }
         .execute(Box::new(reader))
@@ -254,6 +256,7 @@ async fn test_record_batch_avro_writer_with_snappy_compression() {
         pretty: None,
         avro_compression: AvroCompression::Snappy,
         parquet_compression: ParquetCompression::None,
+        metadata: crate::pipeline::metadata::FileMetadata::new(),
     };
     RecordBatchAvroWriter { args: write_args }
         .execute(Box::new(reader))

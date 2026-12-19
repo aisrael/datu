@@ -109,3 +109,9 @@ Feature: Split
     When I run `datu split fixtures/table.parquet $TEMPDIR/out.parquet --split 0mb`
     Then the command should fail
     And the output should contain "must be greater than 0"
+
+  Scenario: Split Parquet into partitions with --metadata
+    Given a file "fixtures/table.parquet"
+    When I run `datu split fixtures/table.parquet $TEMPDIR/out_meta.parquet --split 2 --metadata source:unit-test`
+    Then the command should succeed
+    And the file "$TEMPDIR/out_meta.part00001.parquet" should have Parquet metadata "source" = "unit-test"

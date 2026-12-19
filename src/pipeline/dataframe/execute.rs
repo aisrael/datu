@@ -21,6 +21,7 @@ use crate::pipeline::VecRecordBatchReaderSource;
 use crate::pipeline::block_on_pipeline_future;
 use crate::pipeline::count_rows;
 use crate::pipeline::display::DisplayWriterStep;
+use crate::pipeline::metadata::FileMetadata;
 use crate::pipeline::schema::get_schema_fields;
 use crate::pipeline::schema::print_schema_fields;
 use crate::pipeline::schema::schema_fields_from_arrow;
@@ -34,6 +35,7 @@ pub enum DataFrameSink {
         json_pretty: bool,
         avro_compression: AvroCompression,
         parquet_compression: ParquetCompression,
+        metadata: FileMetadata,
         progress: Option<ProgressBar>,
     },
     Display {
@@ -133,6 +135,7 @@ impl DataFramePipeline {
                     json_pretty,
                     avro_compression,
                     parquet_compression,
+                    metadata,
                     progress,
                 } => {
                     let source = dataframe_pipeline_prepare_source(
@@ -154,6 +157,7 @@ impl DataFramePipeline {
                         json_pretty,
                         avro_compression,
                         parquet_compression,
+                        metadata,
                         progress,
                     )
                     .await?;

@@ -5,6 +5,7 @@ pub mod convert;
 mod count;
 pub mod diff;
 mod heads_or_tails;
+pub mod metadata;
 mod schema;
 pub mod split;
 

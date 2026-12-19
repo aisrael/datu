@@ -17,7 +17,7 @@ pub(crate) async fn read_dataframe_from_path(
     csv_has_header: Option<bool>,
 ) -> crate::Result<DataFrame> {
     match input_file_type {
-        FileType::Parquet | FileType::Avro | FileType::Csv | FileType::Json => {
+        FileType::Parquet | FileType::Avro | FileType::Csv | FileType::Json | FileType::Jsonl => {
             let result = read_to_dataframe(input_path, input_file_type, csv_has_header).await?;
             let ReadResult::DataFrame(mut source) = result else {
                 unreachable!()

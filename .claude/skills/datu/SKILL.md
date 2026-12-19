@@ -25,13 +25,14 @@ Run `datu <command> --help` if a flag below is rejected. Older installs may lack
 | ORC     | `.orc`              |  ✓   |   ✓   |
 | CSV     | `.csv`              |  ✓   |   ✓   |
 | JSON    | `.json`             |  ✓   |   ✓   |
+| JSON Lines | `.jsonl`, `.ndjson` |  ✓   |   ✓   |
 | XLSX    | `.xlsx`             |  —   |   ✓   |
 | YAML    | `.yaml`             |  —   | ✓ (head/tail/sample only) |
 
 - The format is inferred from the file extension. For files without a standard extension (for example `part-00000`, `data.snappy`, or temp files), pass `-I/--input <type>`. For output, use `-O` (`--output` on convert/concat/split, `--output-type` on head/tail/sample).
-- Valid types: `avro`, `csv`, `json`, `orc`, `parquet`, `xlsx`, `yaml`.
+- Valid types: `avro`, `csv`, `json`, `jsonl`, `orc`, `parquet`, `xlsx`, `yaml`.
 - For headerless CSV, add `--input-headers=false` to any reading command.
-- JSON input means a JSON array of objects.
+- JSON input means a JSON array of objects (one object per line is also accepted). JSON output is always an array. Use `.jsonl` for one object per line.
 
 ## Commands at a glance
 

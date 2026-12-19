@@ -305,8 +305,8 @@ async fn open_reader(
     file_type: FileType,
 ) -> eyre::Result<Box<dyn RecordBatchReader + 'static>> {
     match file_type {
-        FileType::Json => {
-            let result = read_to_dataframe(path, FileType::Json, None).await?;
+        FileType::Json | FileType::Jsonl => {
+            let result = read_to_dataframe(path, file_type, None).await?;
             let ReadResult::DataFrame(mut source) = result else {
                 bail!("expected DataFrame for JSON file {path}");
             };

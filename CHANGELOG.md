@@ -8,7 +8,13 @@
   `select(:foo)` (case-insensitive) or `select("foo")` (exact), here and in aggregates such as
   `sum(:foo)`. The flt interpreter reads a bare identifier as a variable.
 
+- **JSON**: `.json` output is now always a JSON array. It was one object per line before. Use
+  `.jsonl` for one object per line. Reading a `.json` file still accepts both layouts. See
+  `docs/adrs/0001-jsonl-file-type.md`.
+
 ### Highlights
+
+- **JSON Lines**: New `jsonl` file type (`.jsonl`, `.ndjson`) for input and output.
 
 - **`datu-wasm` crate**: New workspace member compiling schema-inspection, metadata-inspection,
   and format-conversion (Parquet/Avro/CSV/JSON) to `wasm32-unknown-unknown`, for use in the

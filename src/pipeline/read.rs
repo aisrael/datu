@@ -102,9 +102,27 @@ pub async fn read(args: &ReadArgs) -> Result<ReadResult> {
     }
 }
 
+/// Tells whether a `.json` file holds a JSON array (first non-white-space byte is `[`).
+///
+/// Older files hold newline-delimited JSON under the `.json` name, so the layout is detected
+/// from the content instead of assumed.
+fn json_file_is_array(path: &str) -> Result<bool> {
+    use std::io::BufReader;
+    use std::io::Read;
+
+    let file = File::open(path).map_err(Error::IoError)?;
+    for byte in BufReader::new(file).bytes() {
+        let byte = byte.map_err(Error::IoError)?;
+        if !byte.is_ascii_whitespace() {
+            return Ok(byte == b'[');
+        }
+    }
+    Ok(false)
+}
+
 /// Loads supported formats into a [`DataFrameSource`] via DataFusion (not ORC).
 ///
-/// Supported: [`FileType::Parquet`], [`FileType::Avro`], [`FileType::Csv`], [`FileType::Json`].
+/// Supported: [`FileType::Parquet`], [`FileType::Avro`], [`FileType::Csv`], [`FileType::Json`] (array or newline-delimited), [`FileType::Jsonl`].
 /// For CSV, `csv_has_header` defaults to `true` when `None`.
 ///
 /// Does not apply [`ReadArgs::limit`] or [`ReadArgs::offset`].
@@ -124,8 +142,26 @@ pub async fn read_to_dataframe(
                 .await?
         }
         FileType::Json => {
-            ctx.read_json(input_path, JsonReadOptions::default())
-                .await?
+            let options = if json_file_is_array(input_path)? {
+                JsonReadOptions::default().newline_delimited(false)
+            } else {
+                JsonReadOptions::default()
+            };
+            ctx.read_json(input_path, options).await?
+        }
+        FileType::Jsonl => {
+            // DataFusion rejects files whose extension differs from the option, and JSON Lines
+            // files may be named `.jsonl`, `.ndjson`, or anything when `--input` is given.
+            let extension = Path::new(input_path)
+                .extension()
+                .and_then(|e| e.to_str())
+                .map(|e| format!(".{e}"))
+                .unwrap_or_default();
+            ctx.read_json(
+                input_path,
+                JsonReadOptions::default().file_extension(&extension),
+            )
+            .await?
         }
         FileType::Csv => {
             let csv_options = CsvReadOptions::new().has_header(csv_has_header.unwrap_or(true));
@@ -209,6 +245,20 @@ pub fn read_to_record_batches(args: &ReadArgs) -> Result<ReadResult> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn test_json_file_is_array() {
+        assert!(json_file_is_array("fixtures/table.json").unwrap());
+        assert!(!json_file_is_array("fixtures/table_lines.json").unwrap());
+        let dir = std::env::temp_dir().join("datu_json_sniff_test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let padded = dir.join("padded.json");
+        std::fs::write(&padded, "\n  \t[{\"a\":1}]").unwrap();
+        assert!(json_file_is_array(padded.to_str().unwrap()).unwrap());
+        let empty = dir.join("empty.json");
+        std::fs::write(&empty, "").unwrap();
+        assert!(!json_file_is_array(empty.to_str().unwrap()).unwrap());
+    }
+
     #[tokio::test]
     async fn test_read_datafusion_formats_yield_dataframe() {
         let cases = [
@@ -216,6 +266,8 @@ mod tests {
             ("fixtures/userdata5.avro", FileType::Avro),
             ("fixtures/table.csv", FileType::Csv),
             ("fixtures/table.json", FileType::Json),
+            ("fixtures/table.jsonl", FileType::Jsonl),
+            ("fixtures/table_lines.json", FileType::Json),
         ];
         for (path, file_type) in cases {
             let args = ReadArgs::new(path, file_type);

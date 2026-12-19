@@ -118,8 +118,8 @@ async fn open_row_reader(
     csv_has_header: Option<bool>,
 ) -> Result<Box<dyn RecordBatchReader + 'static>> {
     match file_type {
-        FileType::Json => {
-            let result = read_to_dataframe(path, FileType::Json, csv_has_header).await?;
+        FileType::Json | FileType::Jsonl => {
+            let result = read_to_dataframe(path, file_type, csv_has_header).await?;
             let ReadResult::DataFrame(mut source) = result else {
                 unreachable!("read_to_dataframe always returns ReadResult::DataFrame")
             };

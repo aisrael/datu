@@ -67,6 +67,9 @@ pub fn write_record_batches_from_reader(
         FileType::Json => {
             RecordBatchJsonWriter::new(sparse, json_pretty).write_to_path(reader, output_path)?;
         }
+        FileType::Jsonl => {
+            RecordBatchJsonWriter::new_lines(sparse).write_to_path(reader, output_path)?;
+        }
         FileType::Yaml => {
             let file = std::fs::File::create(output_path).map_err(Error::IoError)?;
             display::write_record_batches_as_yaml(reader, file, sparse)?;

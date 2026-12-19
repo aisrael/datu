@@ -203,10 +203,31 @@ Feature: Convert
     And the file "$TEMPDIR/table.json" should be valid JSON
     And the file "$TEMPDIR/table.json" should contain:
       ```
+      [{"one":-1.0,"two":"foo","three":true,"four":"2022-12-23T00:00:00Z","five":"2022-12-23T11:43:49","__index_level_0__":"a"},{"two":"bar","three":false,"four":"2021-12-23T00:00:00Z","five":"2021-12-23T12:44:50","__index_level_0__":"b"},{"one":2.5,"two":"baz","four":"2020-12-23T00:00:00Z","five":"2020-12-23T13:45:51","__index_level_0__":"c"}]
+      ```
+
+  Scenario: Parquet to JSON Lines
+    Given a file "fixtures/table.parquet"
+    When I run `datu convert fixtures/table.parquet $TEMPDIR/table.jsonl`
+    Then the command should succeed
+    And the output should contain "Converted fixtures/table.parquet to $TEMPDIR/table.jsonl"
+    And the file "$TEMPDIR/table.jsonl" should exist
+    And the file "$TEMPDIR/table.jsonl" should contain:
+      ```
       {"one":-1.0,"two":"foo","three":true,"four":"2022-12-23T00:00:00Z","five":"2022-12-23T11:43:49","__index_level_0__":"a"}
       {"two":"bar","three":false,"four":"2021-12-23T00:00:00Z","five":"2021-12-23T12:44:50","__index_level_0__":"b"}
       {"one":2.5,"two":"baz","four":"2020-12-23T00:00:00Z","five":"2020-12-23T13:45:51","__index_level_0__":"c"}
       ```
+
+  Scenario: JSON Lines to Parquet
+    When I run `datu convert fixtures/table.jsonl $TEMPDIR/table_from_jsonl.parquet`
+    Then the command should succeed
+    And the file "$TEMPDIR/table_from_jsonl.parquet" should exist
+
+  Scenario: Newline-delimited file named .json to Parquet
+    When I run `datu convert fixtures/table_lines.json $TEMPDIR/table_from_lines.parquet`
+    Then the command should succeed
+    And the file "$TEMPDIR/table_from_lines.parquet" should exist
 
   Scenario: Parquet to JSON (with `--json-pretty`)
     Given a file "fixtures/table.parquet"

@@ -21,6 +21,7 @@ use crate::pipeline::VecRecordBatchReaderSource;
 use crate::pipeline::block_on_pipeline_future;
 use crate::pipeline::count_rows;
 use crate::pipeline::display::apply_select_and_display;
+use crate::pipeline::metadata::FileMetadata;
 use crate::pipeline::orc::OrcRecordBatchReader;
 use crate::pipeline::read::ReadArgs;
 use crate::pipeline::sample_from_reader;
@@ -306,6 +307,7 @@ pub enum RecordBatchSink {
         json_pretty: bool,
         avro_compression: AvroCompression,
         parquet_compression: ParquetCompression,
+        metadata: FileMetadata,
         progress: Option<ProgressBar>,
     },
     Display {
@@ -421,6 +423,7 @@ impl RecordBatchPipeline {
                     json_pretty,
                     avro_compression,
                     parquet_compression,
+                    metadata,
                     progress,
                 } => {
                     let mut source =
@@ -441,6 +444,7 @@ impl RecordBatchPipeline {
                             json_pretty,
                             avro_compression,
                             parquet_compression,
+                            &metadata,
                         )?;
                     } else {
                         let mut reader = reader;
@@ -452,6 +456,7 @@ impl RecordBatchPipeline {
                             json_pretty,
                             avro_compression,
                             parquet_compression,
+                            &metadata,
                         )?;
                     }
                     Ok::<(), Error>(())

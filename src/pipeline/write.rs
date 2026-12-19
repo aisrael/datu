@@ -10,6 +10,7 @@ use crate::pipeline::avro;
 use crate::pipeline::dataframe::write_dataframe_pipeline_output;
 use crate::pipeline::display;
 use crate::pipeline::json::RecordBatchJsonWriter;
+use crate::pipeline::metadata::FileMetadata;
 use crate::pipeline::orc;
 use crate::pipeline::parquet::ParquetSink;
 use crate::pipeline::record_batch::write_record_batches_with_sink;
@@ -23,6 +24,8 @@ pub struct WriteArgs {
     pub pretty: Option<bool>,
     pub avro_compression: AvroCompression,
     pub parquet_compression: ParquetCompression,
+    /// Key/value metadata to write (Parquet only).
+    pub metadata: FileMetadata,
 }
 
 /// Arguments for writing a JSON file.
@@ -46,6 +49,7 @@ pub struct WriteResult;
 
 /// Writes record batches from a reader to an output file. Single dispatch for DataFrame batch
 /// export, ORC record-batch pipeline writes, and JSON pretty/sparse paths.
+#[allow(clippy::too_many_arguments)]
 pub fn write_record_batches_from_reader(
     reader: &mut dyn RecordBatchReader,
     output_path: &str,
@@ -54,14 +58,15 @@ pub fn write_record_batches_from_reader(
     json_pretty: bool,
     avro_compression: AvroCompression,
     parquet_compression: ParquetCompression,
+    metadata: &FileMetadata,
 ) -> Result<()> {
     if output_file_type != FileType::Json && json_pretty {
         eprintln!("Warning: --json-pretty is only supported when converting to JSON");
     }
 
     match output_file_type {
-        FileType::Parquet => write_record_batches_with_sink(output_path, reader, move |p, s| {
-            ParquetSink::new(p, s, parquet_compression)
+        FileType::Parquet => write_record_batches_with_sink(output_path, reader, |p, s| {
+            ParquetSink::new(p, s, parquet_compression, metadata)
         })?,
         FileType::Csv => crate::pipeline::csv::write_record_batches(output_path, reader)?,
         FileType::Json => {

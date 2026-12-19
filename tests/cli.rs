@@ -15,6 +15,7 @@ use common::TEMPDIR_PLACEHOLDER;
 use common::assert_avro_codec;
 use common::assert_output_contains;
 use common::assert_parquet_codec;
+use common::assert_parquet_metadata;
 use common::assert_valid_parquet_file;
 use common::get_row_count;
 use common::replace_tempdir;
@@ -384,6 +385,23 @@ fn file_should_be_avro_with_codec(world: &mut CliWorld, path: String, expected_c
 fn file_should_be_parquet_with_codec(world: &mut CliWorld, path: String, expected_codec: String) {
     let path_resolved = resolve_path(world, &path);
     assert_parquet_codec(&path_resolved, &expected_codec);
+}
+
+#[then(regex = r#"^the file "(.+)" should have Parquet metadata "(.+)" = "(.*)"$"#)]
+fn file_should_have_parquet_metadata(
+    world: &mut CliWorld,
+    path: String,
+    key: String,
+    value: String,
+) {
+    let path_resolved = resolve_path(world, &path);
+    assert_parquet_metadata(&path_resolved, &key, Some(&value));
+}
+
+#[then(regex = r#"^the file "(.+)" should not have Parquet metadata "(.+)"$"#)]
+fn file_should_not_have_parquet_metadata(world: &mut CliWorld, path: String, key: String) {
+    let path_resolved = resolve_path(world, &path);
+    assert_parquet_metadata(&path_resolved, &key, None);
 }
 
 #[then(regex = r#"^the file "(.+)" should contain:$"#)]

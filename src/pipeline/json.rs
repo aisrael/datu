@@ -128,6 +128,7 @@ impl Step for DataframeJsonlWriter {
                 false,
                 self.args.avro_compression,
                 self.args.parquet_compression,
+                &self.args.metadata,
             )?;
         } else {
             df.write_json(&self.args.path, DataFrameWriteOptions::default(), None)
@@ -163,6 +164,7 @@ impl Step for DataframeJsonWriter {
             json_pretty,
             self.args.avro_compression,
             self.args.parquet_compression,
+            &self.args.metadata,
         )?;
         Ok(())
     }

@@ -18,6 +18,7 @@ use crate::pipeline::avro;
 use crate::pipeline::csv::DataframeCsvWriter;
 use crate::pipeline::json::DataframeJsonWriter;
 use crate::pipeline::json::DataframeJsonlWriter;
+use crate::pipeline::metadata::FileMetadata;
 use crate::pipeline::parquet;
 use crate::pipeline::write::WriteArgs;
 use crate::pipeline::write::write_record_batches_from_reader;
@@ -91,6 +92,7 @@ pub(crate) async fn write_dataframe_to_path(
     json_pretty: bool,
     avro_compression: AvroCompression,
     parquet_compression: ParquetCompression,
+    metadata: FileMetadata,
     progress: Option<ProgressBar>,
 ) -> crate::Result<()> {
     let write_args = WriteArgs {
@@ -100,6 +102,7 @@ pub(crate) async fn write_dataframe_to_path(
         pretty: Some(json_pretty),
         avro_compression,
         parquet_compression,
+        metadata: metadata.clone(),
     };
 
     match output_file_type {
@@ -128,6 +131,7 @@ pub(crate) async fn write_dataframe_to_path(
                 json_pretty,
                 avro_compression,
                 parquet_compression,
+                &metadata,
             )?;
         }
     }
@@ -154,6 +158,7 @@ impl Step for DataFrameWriter {
             self.json_pretty,
             self.avro_compression,
             self.parquet_compression,
+            &FileMetadata::new(),
         )
     }
 }

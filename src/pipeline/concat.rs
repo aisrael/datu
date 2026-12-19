@@ -12,6 +12,7 @@ use crate::errors::PipelinePlanningError;
 use crate::pipeline::dataframe::DataFrameSource;
 use crate::pipeline::dataframe::read_dataframe_from_path;
 use crate::pipeline::dataframe::write_dataframe_to_path;
+use crate::pipeline::metadata::MetadataOptions;
 use crate::resolve_file_type;
 
 /// Reads each of `input_paths` in order (format inferred per-path unless overridden by
@@ -33,6 +34,7 @@ pub async fn concat_files(
     json_pretty: bool,
     avro_compression: AvroCompression,
     parquet_compression: ParquetCompression,
+    metadata: &MetadataOptions,
     progress: Option<ProgressBar>,
 ) -> Result<()> {
     if input_paths.is_empty() {
@@ -49,6 +51,13 @@ pub async fn concat_files(
             PipelinePlanningError::UnsupportedOutputFileType(output_file_type.to_string()),
         ));
     }
+
+    // The first input supplies the metadata that is kept in the output.
+    let metadata = metadata.resolve_for(
+        &input_paths[0],
+        resolve_file_type(input_type_override, &input_paths[0])?,
+        output_file_type,
+    )?;
 
     let mut combined: Option<DataFrame> = None;
     for path in input_paths {
@@ -75,6 +84,7 @@ pub async fn concat_files(
         json_pretty,
         avro_compression,
         parquet_compression,
+        metadata,
         progress,
     )
     .await
@@ -98,6 +108,7 @@ mod tests {
             false,
             AvroCompression::None,
             ParquetCompression::None,
+            &MetadataOptions::default(),
             None,
         )
         .await;
@@ -118,6 +129,7 @@ mod tests {
             false,
             AvroCompression::None,
             ParquetCompression::None,
+            &MetadataOptions::default(),
             None,
         )
         .await;
@@ -142,6 +154,7 @@ mod tests {
             false,
             AvroCompression::None,
             ParquetCompression::None,
+            &MetadataOptions::default(),
             None,
         )
         .await;
@@ -177,6 +190,7 @@ mod tests {
             false,
             AvroCompression::None,
             ParquetCompression::None,
+            &MetadataOptions::default(),
             None,
         )
         .await;
@@ -200,6 +214,7 @@ mod tests {
             false,
             AvroCompression::None,
             ParquetCompression::None,
+            &MetadataOptions::default(),
             None,
         )
         .await;

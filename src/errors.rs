@@ -25,6 +25,8 @@ pub enum Error {
     XlsxError(#[from] rust_xlsxwriter::XlsxError),
     #[error(transparent)]
     OrcError(#[from] orc_rust::error::OrcError),
+    #[error("Invalid metadata: {0}")]
+    InvalidMetadata(String),
     #[error("Unsupported expression: {0}")]
     UnsupportedExpression(String),
     #[error("Unsupported operator: {0}")]

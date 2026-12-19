@@ -14,6 +14,8 @@ use crate::cli::ParquetCompression;
 use crate::errors::PipelinePlanningError;
 use crate::pipeline::dataframe::DataFramePipeline;
 use crate::pipeline::dataframe::DataFrameSink;
+use crate::pipeline::metadata::FileMetadata;
+use crate::pipeline::metadata::MetadataOptions;
 use crate::pipeline::record_batch::RecordBatchPipeline;
 use crate::pipeline::record_batch::RecordBatchSink;
 use crate::pipeline::spec::ColumnSpec;
@@ -44,6 +46,7 @@ pub struct PipelineBuilder {
     json_pretty: bool,
     avro_compression: AvroCompression,
     parquet_compression: ParquetCompression,
+    metadata: MetadataOptions,
     progress: Option<ProgressBar>,
     display_output_format: Option<DisplayOutputFormat>,
     display_csv_headers: Option<bool>,
@@ -69,6 +72,7 @@ impl Default for PipelineBuilder {
             json_pretty: false,
             avro_compression: AvroCompression::None,
             parquet_compression: ParquetCompression::None,
+            metadata: MetadataOptions::default(),
             progress: None,
             display_output_format: None,
             display_csv_headers: None,
@@ -192,6 +196,13 @@ impl PipelineBuilder {
         self
     }
 
+    /// Metadata from `--metadata` / `--metadata-file`. It is combined with the metadata of the
+    /// input file when the pipeline is built. Only Parquet output accepts it.
+    pub fn metadata(&mut self, metadata: MetadataOptions) -> &mut Self {
+        self.metadata = metadata;
+        self
+    }
+
     /// Optional progress bar updated while writing from collected batches.
     pub fn progress(&mut self, progress: Option<ProgressBar>) -> &mut Self {
         self.progress = progress;
@@ -240,6 +251,10 @@ impl PipelineBuilder {
             &self.filter_after_select,
         )?;
 
+        let metadata = self
+            .metadata
+            .resolve_for(input_path, input_file_type, output_file_type)?;
+
         let slice = slice_from_head_tail_sample(self.head, self.tail, self.sample);
         Ok(dispatch_pipeline(
             input_path.to_string(),
@@ -256,6 +271,7 @@ impl PipelineBuilder {
                 json_pretty: self.json_pretty,
                 avro_compression: self.avro_compression,
                 parquet_compression: self.parquet_compression,
+                metadata,
                 progress: self.progress.clone(),
             },
         ))
@@ -498,6 +514,7 @@ enum UnifiedSink {
         json_pretty: bool,
         avro_compression: AvroCompression,
         parquet_compression: ParquetCompression,
+        metadata: FileMetadata,
         progress: Option<ProgressBar>,
     },
     Display {
@@ -555,6 +572,7 @@ fn unified_to_dataframe_sink(sink: UnifiedSink) -> DataFrameSink {
             json_pretty,
             avro_compression,
             parquet_compression,
+            metadata,
             progress,
         } => DataFrameSink::Write {
             output_path,
@@ -562,6 +580,7 @@ fn unified_to_dataframe_sink(sink: UnifiedSink) -> DataFrameSink {
             json_pretty,
             avro_compression,
             parquet_compression,
+            metadata,
             progress,
         },
         UnifiedSink::Display {
@@ -590,6 +609,7 @@ fn unified_to_record_batch_sink(sink: UnifiedSink) -> RecordBatchSink {
             json_pretty,
             avro_compression,
             parquet_compression,
+            metadata,
             progress,
         } => RecordBatchSink::Write {
             output_path,
@@ -597,6 +617,7 @@ fn unified_to_record_batch_sink(sink: UnifiedSink) -> RecordBatchSink {
             json_pretty,
             avro_compression,
             parquet_compression,
+            metadata,
             progress,
         },
         UnifiedSink::Display {

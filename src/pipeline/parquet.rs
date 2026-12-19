@@ -14,6 +14,7 @@ use parquet::basic::Compression;
 use parquet::basic::ConvertedType;
 use parquet::basic::GzipLevel;
 use parquet::basic::ZstdLevel;
+use parquet::file::metadata::KeyValue;
 use parquet::file::metadata::ParquetMetaDataReader;
 use parquet::file::properties::WriterProperties;
 use parquet::schema::types::ColumnDescriptor;
@@ -25,6 +26,7 @@ use crate::cli::ParquetCompression;
 use crate::pipeline::Producer;
 use crate::pipeline::RecordBatchReaderSource;
 use crate::pipeline::Step;
+use crate::pipeline::metadata::FileMetadata;
 use crate::pipeline::read::ReadArgs;
 use crate::pipeline::read::expect_file_type;
 use crate::pipeline::record_batch::BatchWriteSink;
@@ -81,6 +83,11 @@ impl Step for DataframeParquetWriter {
     async fn execute(self, mut input: Self::Input) -> Result<Self::Output> {
         let df = input.get().await?;
         let mut parquet_options = TableParquetOptions::default();
+        for (key, value) in self.args.metadata.iter() {
+            parquet_options
+                .key_value_metadata
+                .insert(key.to_string(), Some(value.to_string()));
+        }
         parquet_options.global.compression = Some(
             self.args
                 .parquet_compression
@@ -109,6 +116,33 @@ impl Producer<dyn RecordBatchReader + 'static> for RecordBatchParquetReader {
         read_parquet(&self.args)
             .map(|reader| Box::new(reader) as Box<dyn RecordBatchReader + 'static>)
     }
+}
+
+/// Key written by the Arrow writer for its own bookkeeping. It is not user metadata.
+const ARROW_SCHEMA_KEY: &str = "ARROW:schema";
+
+/// Reads the user key/value metadata from a Parquet file footer.
+pub(crate) fn read_file_metadata(path: &str) -> Result<FileMetadata> {
+    let file = File::open(path).map_err(Error::IoError)?;
+    let footer = ParquetMetaDataReader::new()
+        .parse_and_finish(&file)
+        .map_err(Error::ParquetError)?;
+    let mut metadata = FileMetadata::new();
+    for entry in footer
+        .file_metadata()
+        .key_value_metadata()
+        .into_iter()
+        .flatten()
+    {
+        // The writer regenerates the Arrow schema entry itself.
+        if entry.key == ARROW_SCHEMA_KEY {
+            continue;
+        }
+        if let Some(value) = &entry.value {
+            metadata.insert(entry.key.clone(), value.clone());
+        }
+    }
+    Ok(metadata)
 }
 
 /// Internal representation of a schema column from Parquet metadata.
@@ -211,8 +245,9 @@ impl Step for RecordBatchParquetWriter {
     async fn execute(mut self, _input: Self::Input) -> Result<Self::Output> {
         let mut reader = self.source.get().await?;
         let compression = self.args.parquet_compression;
-        write_record_batches_with_sink(&self.args.path, &mut *reader, move |p, s| {
-            ParquetSink::new(p, s, compression)
+        let metadata = &self.args.metadata;
+        write_record_batches_with_sink(&self.args.path, &mut *reader, |p, s| {
+            ParquetSink::new(p, s, compression, metadata)
         })?;
         Ok(WriteResult)
     }
@@ -227,10 +262,16 @@ impl ParquetSink {
         path: &str,
         schema: arrow::datatypes::SchemaRef,
         compression: ParquetCompression,
+        metadata: &FileMetadata,
     ) -> Result<Self> {
         let file = std::fs::File::create(path).map_err(Error::IoError)?;
+        let key_value_metadata: Vec<KeyValue> = metadata
+            .iter()
+            .map(|(key, value)| KeyValue::new(key.to_string(), value.to_string()))
+            .collect();
         let props = WriterProperties::builder()
             .set_compression(compression.into())
+            .set_key_value_metadata((!key_value_metadata.is_empty()).then_some(key_value_metadata))
             .build();
         let writer =
             ArrowWriter::try_new(file, schema, Some(props)).map_err(Error::ParquetError)?;
@@ -286,6 +327,7 @@ mod tests {
             pretty: None,
             avro_compression: crate::cli::AvroCompression::None,
             parquet_compression: ParquetCompression::None,
+            metadata: crate::pipeline::metadata::FileMetadata::new(),
         };
         let step = DataframeParquetWriter { args };
         step.execute(Box::new(read_step))
@@ -333,6 +375,7 @@ mod tests {
             pretty: None,
             avro_compression: crate::cli::AvroCompression::None,
             parquet_compression: compression,
+            metadata: crate::pipeline::metadata::FileMetadata::new(),
         };
         DataframeParquetWriter { args }
             .execute(Box::new(read_step))
@@ -387,6 +430,7 @@ mod tests {
             path.to_str().unwrap(),
             reader.schema(),
             ParquetCompression::Zstd,
+            &FileMetadata::new(),
         )
         .unwrap();
         for batch in &mut reader {
@@ -396,6 +440,72 @@ mod tests {
         // See the comment on test_dataframe_parquet_writer_with_gzip_compression: only the codec
         // identifier round-trips through the file, not the write-time level.
         assert!(matches!(column_compression(&path), Compression::ZSTD(_)));
+    }
+
+    fn sample_metadata() -> FileMetadata {
+        let mut metadata = FileMetadata::new();
+        metadata.insert("source", "unit-test");
+        metadata.insert("quote", "\"");
+        metadata
+    }
+
+    #[test]
+    fn test_record_batch_parquet_sink_writes_metadata() {
+        let schema = arrow::datatypes::Schema::new(vec![arrow::datatypes::Field::new(
+            "x",
+            arrow::datatypes::DataType::Int32,
+            false,
+        )]);
+        let batch = arrow::record_batch::RecordBatch::try_new(
+            Arc::new(schema),
+            vec![Arc::new(arrow::array::Int32Array::from(vec![1, 2, 3]))],
+        )
+        .unwrap();
+        let temp_dir = tempfile::tempdir().unwrap();
+        let path = temp_dir.path().join("out.parquet");
+        let mut reader = crate::pipeline::VecRecordBatchReader::new(vec![batch]);
+        let mut sink = ParquetSink::new(
+            path.to_str().unwrap(),
+            reader.schema(),
+            ParquetCompression::None,
+            &sample_metadata(),
+        )
+        .unwrap();
+        for batch in &mut reader {
+            sink.write_batch(&batch.unwrap()).unwrap();
+        }
+        sink.finish().unwrap();
+        let read_back = read_file_metadata(path.to_str().unwrap()).unwrap();
+        assert_eq!(read_back, sample_metadata());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn test_dataframe_parquet_writer_writes_metadata() {
+        let read_step = DataframeParquetReader {
+            args: ReadArgs::new("fixtures/table.parquet", FileType::Parquet),
+        };
+        let tempfile = NamedTempFile::with_suffix(".parquet").unwrap();
+        let args = WriteArgs {
+            path: tempfile.path().to_str().unwrap().to_string(),
+            file_type: FileType::Parquet,
+            sparse: None,
+            pretty: None,
+            avro_compression: crate::cli::AvroCompression::None,
+            parquet_compression: ParquetCompression::None,
+            metadata: sample_metadata(),
+        };
+        let writer = DataframeParquetWriter { args };
+        writer.execute(Box::new(read_step)).await.unwrap();
+        let read_back = read_file_metadata(tempfile.path().to_str().unwrap()).unwrap();
+        assert_eq!(read_back, sample_metadata());
+    }
+
+    #[test]
+    fn test_read_file_metadata_skips_arrow_schema_entry() {
+        let metadata = read_file_metadata("fixtures/table.parquet").unwrap();
+        // The fixture was written by pandas, which stores its own entry.
+        assert!(metadata.get("pandas").is_some(), "{metadata:?}");
+        assert!(metadata.get("ARROW:schema").is_none(), "{metadata:?}");
     }
 
     #[test]

@@ -41,3 +41,24 @@ pub fn assert_parquet_codec(path: &str, expected_codec: &str) {
         "Expected Parquet file {path} to have codec '{expected_codec}', got '{codec_name}'"
     );
 }
+
+/// Asserts that the Parquet file at `path` has the key/value metadata entry `key` = `value`.
+/// An `expected` of `None` asserts that the key is absent.
+///
+/// Only used by the `cli` Cucumber binary.
+#[allow(dead_code)]
+pub fn assert_parquet_metadata(path: &str, key: &str, expected: Option<&str>) {
+    let file = std::fs::File::open(path).expect("Failed to open file");
+    let reader = SerializedFileReader::new(file)
+        .expect("Expected file to be valid Parquet, but reading failed");
+    let actual = reader
+        .metadata()
+        .file_metadata()
+        .key_value_metadata()
+        .and_then(|entries| entries.iter().find(|entry| entry.key == key))
+        .and_then(|entry| entry.value.as_deref());
+    assert_eq!(
+        actual, expected,
+        "Expected Parquet file {path} to have metadata {key:?} = {expected:?}, got {actual:?}"
+    );
+}

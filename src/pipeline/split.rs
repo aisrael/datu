@@ -17,6 +17,7 @@ use crate::cli::ParquetCompression;
 use crate::errors::PipelinePlanningError;
 use crate::pipeline::batch_readers::VecRecordBatchReader;
 use crate::pipeline::batch_readers::build_reader;
+use crate::pipeline::metadata::MetadataOptions;
 use crate::pipeline::read::ReadArgs;
 use crate::pipeline::read::ReadResult;
 use crate::pipeline::read::read_to_dataframe;
@@ -308,6 +309,7 @@ pub async fn split_file(
     json_pretty: bool,
     avro_compression: AvroCompression,
     parquet_compression: ParquetCompression,
+    metadata: &MetadataOptions,
     progress: Option<ProgressBar>,
 ) -> Result<SplitOutcome> {
     if split_size.is_zero() {
@@ -331,6 +333,8 @@ pub async fn split_file(
         ));
     }
 
+    let metadata = metadata.resolve_for(input_path, input_file_type, output_file_type)?;
+
     let reader = open_row_reader(input_path, input_file_type, csv_has_header).await?;
     let mut reader = apply_offset_limit(reader, 0, (limit > 0).then_some(limit));
     let mut partition_reader = PartitionReader::new(&mut *reader);
@@ -349,6 +353,7 @@ pub async fn split_file(
             json_pretty,
             avro_compression,
             parquet_compression,
+            &metadata,
         )?;
 
         rows_written += partition_reader.consumed;
@@ -487,6 +492,7 @@ mod tests {
             false,
             AvroCompression::None,
             ParquetCompression::None,
+            &MetadataOptions::default(),
             None,
         )
         .await;
@@ -509,6 +515,7 @@ mod tests {
             false,
             AvroCompression::None,
             ParquetCompression::None,
+            &MetadataOptions::default(),
             None,
         )
         .await;
@@ -531,6 +538,7 @@ mod tests {
             false,
             AvroCompression::None,
             ParquetCompression::None,
+            &MetadataOptions::default(),
             None,
         )
         .await
@@ -577,6 +585,7 @@ mod tests {
             false,
             AvroCompression::None,
             ParquetCompression::None,
+            &MetadataOptions::default(),
             None,
         )
         .await
@@ -605,6 +614,7 @@ mod tests {
             false,
             AvroCompression::None,
             ParquetCompression::None,
+            &MetadataOptions::default(),
             None,
         )
         .await
@@ -631,6 +641,7 @@ mod tests {
             false,
             AvroCompression::None,
             ParquetCompression::None,
+            &MetadataOptions::default(),
             None,
         )
         .await
@@ -667,6 +678,7 @@ mod tests {
             false,
             AvroCompression::None,
             ParquetCompression::None,
+            &MetadataOptions::default(),
             None,
         )
         .await
@@ -712,6 +724,7 @@ mod tests {
             false,
             AvroCompression::None,
             ParquetCompression::None,
+            &MetadataOptions::default(),
             None,
         )
         .await

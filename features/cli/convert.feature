@@ -432,3 +432,95 @@ Feature: Convert
     Then the command should succeed
     And the output should contain "Converted fixtures/table.parquet to $TEMPDIR/table_limit.xlsx"
     And the file "$TEMPDIR/table_limit.xlsx" should exist
+
+  Scenario: CSV to Parquet with --metadata using a colon
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_colon.parquet --metadata source:unit-test`
+    Then the command should succeed
+    And the file "$TEMPDIR/meta_colon.parquet" should have Parquet metadata "source" = "unit-test"
+
+  Scenario: CSV to Parquet with --metadata using an equals sign and repeated options
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_equals.parquet --metadata source=unit-test --metadata url=http://example.com:8080/a=b`
+    Then the command should succeed
+    And the file "$TEMPDIR/meta_equals.parquet" should have Parquet metadata "source" = "unit-test"
+    And the file "$TEMPDIR/meta_equals.parquet" should have Parquet metadata "url" = "http://example.com:8080/a=b"
+
+  Scenario: --metadata without a separator fails
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_bad.parquet --metadata novalue`
+    Then the command should fail
+
+  Scenario: CSV to Parquet with --metadata-file in JSON
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_json.parquet --metadata-file fixtures/metadata/flat.json`
+    Then the command should succeed
+    And the file "$TEMPDIR/meta_json.parquet" should have Parquet metadata "source" = "unit-test"
+    And the file "$TEMPDIR/meta_json.parquet" should have Parquet metadata "version" = "2"
+    And the file "$TEMPDIR/meta_json.parquet" should have Parquet metadata "released" = "true"
+
+  Scenario: CSV to Parquet with --metadata-file in YAML
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_yaml.parquet --metadata-file fixtures/metadata/flat.yaml`
+    Then the command should succeed
+    And the file "$TEMPDIR/meta_yaml.parquet" should have Parquet metadata "source" = "unit-test"
+    And the file "$TEMPDIR/meta_yaml.parquet" should have Parquet metadata "version" = "2"
+
+  Scenario: CSV to Parquet with --metadata-file in .properties format
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_props.parquet --metadata-file fixtures/metadata/flat.properties`
+    Then the command should succeed
+    And the file "$TEMPDIR/meta_props.parquet" should have Parquet metadata "source" = "unit-test"
+    And the file "$TEMPDIR/meta_props.parquet" should have Parquet metadata "version" = "2"
+    And the file "$TEMPDIR/meta_props.parquet" should have Parquet metadata "released" = "true"
+
+  Scenario: --metadata overrides a key from --metadata-file
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_override.parquet --metadata-file fixtures/metadata/flat.json --metadata source:cli`
+    Then the command should succeed
+    And the file "$TEMPDIR/meta_override.parquet" should have Parquet metadata "source" = "cli"
+    And the file "$TEMPDIR/meta_override.parquet" should have Parquet metadata "version" = "2"
+
+  Scenario: --metadata-file rejects nested JSON
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_nested_json.parquet --metadata-file fixtures/metadata/nested.json`
+    Then the command should fail
+
+  Scenario: --metadata-file rejects nested YAML
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_nested_yaml.parquet --metadata-file fixtures/metadata/nested.yaml`
+    Then the command should fail
+
+  Scenario: --metadata-file with an unknown extension fails
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_txt.parquet --metadata-file fixtures/metadata/flat.txt`
+    Then the command should fail
+
+  Scenario: --metadata is rejected for output formats without metadata support
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_unsupported.json --metadata source:unit-test`
+    Then the command should fail
+
+  Scenario: Parquet to Parquet keeps the metadata of the input file
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_first.parquet --metadata source:unit-test --metadata version:1`
+    And I run `datu convert $TEMPDIR/meta_first.parquet $TEMPDIR/meta_second.parquet`
+    Then the command should succeed
+    And the file "$TEMPDIR/meta_second.parquet" should have Parquet metadata "source" = "unit-test"
+    And the file "$TEMPDIR/meta_second.parquet" should have Parquet metadata "version" = "1"
+
+  Scenario: --metadata overrides one key and keeps the rest of the input metadata
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_a.parquet --metadata source:unit-test --metadata version:1`
+    And I run `datu convert $TEMPDIR/meta_a.parquet $TEMPDIR/meta_b.parquet --metadata version:2`
+    Then the command should succeed
+    And the file "$TEMPDIR/meta_b.parquet" should have Parquet metadata "source" = "unit-test"
+    And the file "$TEMPDIR/meta_b.parquet" should have Parquet metadata "version" = "2"
+
+  Scenario: --metadata-file replaces all metadata of the input file
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_c.parquet --metadata old:1 --metadata source:old`
+    And I run `datu convert $TEMPDIR/meta_c.parquet $TEMPDIR/meta_d.parquet --metadata-file fixtures/metadata/flat.json`
+    Then the command should succeed
+    And the file "$TEMPDIR/meta_d.parquet" should have Parquet metadata "source" = "unit-test"
+    And the file "$TEMPDIR/meta_d.parquet" should not have Parquet metadata "old"

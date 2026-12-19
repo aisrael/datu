@@ -22,6 +22,7 @@ pub use dataframe::DataframeToRecordBatch;
 pub use json::DataframeJsonWriter;
 pub use json::DataframeJsonlWriter;
 pub use json::RecordBatchJsonWriter;
+pub use metadata::FileMetadata;
 pub use orc::OrcRecordBatchReader;
 pub use orc::RecordBatchOrcWriter;
 pub use parquet::DataframeParquetWriter;
@@ -38,6 +39,7 @@ pub use split::split_file;
 
 pub mod display;
 pub mod json;
+pub mod metadata;
 pub mod orc;
 pub mod parquet;
 pub mod read;

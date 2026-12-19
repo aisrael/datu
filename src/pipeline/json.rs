@@ -3,6 +3,7 @@ use std::io::Write;
 use arrow::array::RecordBatchReader;
 use arrow::record_batch::RecordBatch;
 use arrow_json::writer::JsonArray;
+use arrow_json::writer::LineDelimited;
 use arrow_json::writer::WriterBuilder;
 use async_trait::async_trait;
 use datafusion::dataframe::DataFrameWriteOptions;
@@ -22,17 +23,33 @@ use crate::pipeline::write::write_record_batches_from_reader;
 pub struct RecordBatchJsonWriter {
     pub sparse: bool,
     pub pretty: bool,
+    /// Write one object per line (JSON Lines) instead of a single array.
+    pub lines: bool,
 }
 
 impl RecordBatchJsonWriter {
     pub fn new(sparse: bool, pretty: bool) -> Self {
-        Self { sparse, pretty }
+        Self {
+            sparse,
+            pretty,
+            lines: false,
+        }
+    }
+
+    /// Creates a writer that emits JSON Lines: one compact object per line.
+    pub fn new_lines(sparse: bool) -> Self {
+        Self {
+            sparse,
+            pretty: false,
+            lines: true,
+        }
     }
 
     pub fn from_write_json_args(args: &WriteJsonArgs) -> Self {
         Self {
             sparse: args.sparse,
             pretty: args.pretty,
+            lines: false,
         }
     }
 
@@ -54,8 +71,21 @@ impl RecordBatchJsonWriter {
         Ok(())
     }
 
+    fn write_lines<W: Write>(reader: &mut dyn RecordBatchReader, w: W, sparse: bool) -> Result<()> {
+        let builder = WriterBuilder::new().with_explicit_nulls(!sparse);
+        let mut writer = builder.build::<_, LineDelimited>(w);
+        for batch in reader {
+            let batch = batch.map_err(Error::ArrowError)?;
+            writer.write(&batch).map_err(Error::ArrowError)?;
+        }
+        writer.finish().map_err(Error::ArrowError)?;
+        Ok(())
+    }
+
     pub fn write<W: Write>(&self, reader: &mut dyn RecordBatchReader, w: W) -> Result<()> {
-        if self.pretty {
+        if self.lines {
+            Self::write_lines(reader, w, self.sparse)
+        } else if self.pretty {
             let mut buf = Vec::new();
             Self::write_compact(reader, &mut buf, self.sparse)?;
             let value: serde_json::Value = serde_json::from_slice(&buf)
@@ -74,32 +104,48 @@ impl RecordBatchJsonWriter {
     }
 }
 
-/// Writes a [`DataFrame`] to JSON using DataFusion's native [`DataFrame::write_json`].
+/// Writes a [`DataFrame`] as JSON Lines using DataFusion's native [`DataFrame::write_json`].
+pub struct DataframeJsonlWriter {
+    pub(crate) args: WriteArgs,
+}
+
+#[async_trait(?Send)]
+impl Step for DataframeJsonlWriter {
+    type Input = Box<dyn Producer<DataFrame>>;
+    type Output = ();
+
+    async fn execute(self, mut input: Self::Input) -> Result<Self::Output> {
+        let df = input.get().await?;
+        if self.args.sparse == Some(false) {
+            // DataFusion's writer always omits nulls, so explicit nulls need the Arrow writer.
+            let batches = df.collect().await?;
+            let mut reader = VecRecordBatchReader::new(batches);
+            write_record_batches_from_reader(
+                &mut reader,
+                &self.args.path,
+                FileType::Jsonl,
+                false,
+                false,
+                self.args.avro_compression,
+                self.args.parquet_compression,
+            )?;
+        } else {
+            df.write_json(&self.args.path, DataFrameWriteOptions::default(), None)
+                .await?;
+        }
+        Ok(())
+    }
+}
+
+/// Writes a [`DataFrame`] to a JSON array using the display layer
+/// ([`crate::pipeline::write::write_record_batches_from_reader`]) so `--json-pretty` and sparse
+/// emission are supported. A JSON array is not splittable, so DataFusion's writer is not used.
 pub struct DataframeJsonWriter {
     pub(crate) args: WriteArgs,
 }
 
 #[async_trait(?Send)]
 impl Step for DataframeJsonWriter {
-    type Input = Box<dyn Producer<DataFrame>>;
-    type Output = ();
-
-    async fn execute(self, mut input: Self::Input) -> Result<Self::Output> {
-        let df = input.get().await?;
-        df.write_json(&self.args.path, DataFrameWriteOptions::default(), None)
-            .await?;
-        Ok(())
-    }
-}
-
-/// Writes a [`DataFrame`] to JSON using the display layer ([`crate::pipeline::write::write_record_batches_from_reader`])
-/// so `--json-pretty` and non-default sparse emission are supported.
-pub struct DataframeJsonPrettyWriter {
-    pub(crate) args: WriteArgs,
-}
-
-#[async_trait(?Send)]
-impl Step for DataframeJsonPrettyWriter {
     type Input = Box<dyn Producer<DataFrame>>;
     type Output = ();
 

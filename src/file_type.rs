@@ -9,6 +9,7 @@ pub enum FileType {
     Avro,
     Csv,
     Json,
+    Jsonl,
     Orc,
     Parquet,
     Xlsx,
@@ -21,6 +22,7 @@ impl std::fmt::Display for FileType {
             FileType::Avro => write!(f, "avro"),
             FileType::Csv => write!(f, "csv"),
             FileType::Json => write!(f, "json"),
+            FileType::Jsonl => write!(f, "jsonl"),
             FileType::Orc => write!(f, "orc"),
             FileType::Parquet => write!(f, "parquet"),
             FileType::Xlsx => write!(f, "xlsx"),
@@ -37,12 +39,13 @@ impl FromStr for FileType {
             "avro" => Ok(FileType::Avro),
             "csv" => Ok(FileType::Csv),
             "json" => Ok(FileType::Json),
+            "jsonl" | "ndjson" => Ok(FileType::Jsonl),
             "orc" => Ok(FileType::Orc),
             "parq" | "parquet" => Ok(FileType::Parquet),
             "xlsx" => Ok(FileType::Xlsx),
             "yaml" | "yml" => Ok(FileType::Yaml),
             _ => Err(format!(
-                "unknown file type '{s}', expected one of: avro, csv, json, orc, parquet, xlsx, yaml"
+                "unknown file type '{s}', expected one of: avro, csv, json, jsonl, orc, parquet, xlsx, yaml"
             )),
         }
     }
@@ -60,6 +63,7 @@ impl TryFrom<&str> for FileType {
         {
             let file_type = match s.to_lowercase().as_str() {
                 "json" => FileType::Json,
+                "jsonl" | "ndjson" => FileType::Jsonl,
                 "csv" => FileType::Csv,
                 "parq" | "parquet" => FileType::Parquet,
                 "orc" => FileType::Orc,
@@ -77,7 +81,7 @@ impl TryFrom<&str> for FileType {
 
 /// Human-readable list of formats accepted for `head`, `tail`, and `sample` CLI commands.
 /// Keep in sync with [`FileType::supports_pipeline_display_input`].
-pub const DISPLAY_PIPELINE_INPUTS_FOR_CLI: &str = "Parquet, Avro, CSV, JSON, and ORC";
+pub const DISPLAY_PIPELINE_INPUTS_FOR_CLI: &str = "Parquet, Avro, CSV, JSON, JSON Lines, and ORC";
 
 impl FileType {
     /// Input formats allowed for [`crate::pipeline::PipelineBuilder`] conversion (read + write).
@@ -85,7 +89,12 @@ impl FileType {
     pub fn supports_pipeline_conversion_input(self) -> bool {
         matches!(
             self,
-            FileType::Parquet | FileType::Avro | FileType::Csv | FileType::Json | FileType::Orc
+            FileType::Parquet
+                | FileType::Avro
+                | FileType::Csv
+                | FileType::Json
+                | FileType::Jsonl
+                | FileType::Orc
         )
     }
 
@@ -97,6 +106,7 @@ impl FileType {
             FileType::Parquet
                 | FileType::Csv
                 | FileType::Json
+                | FileType::Jsonl
                 | FileType::Orc
                 | FileType::Avro
                 | FileType::Xlsx
@@ -109,7 +119,12 @@ impl FileType {
     pub fn supports_pipeline_display_input(self) -> bool {
         matches!(
             self,
-            FileType::Parquet | FileType::Avro | FileType::Csv | FileType::Orc | FileType::Json
+            FileType::Parquet
+                | FileType::Avro
+                | FileType::Csv
+                | FileType::Orc
+                | FileType::Json
+                | FileType::Jsonl
         )
     }
 
@@ -118,7 +133,7 @@ impl FileType {
     pub fn supports_datafusion_file_read(self) -> bool {
         matches!(
             self,
-            FileType::Parquet | FileType::Avro | FileType::Csv | FileType::Json
+            FileType::Parquet | FileType::Avro | FileType::Csv | FileType::Json | FileType::Jsonl
         )
     }
 }
@@ -140,6 +155,8 @@ mod tests {
         assert_eq!(FileType::try_from("file.parq").unwrap(), FileType::Parquet);
         assert_eq!(FileType::try_from("data.orc").unwrap(), FileType::Orc);
         assert_eq!(FileType::try_from("schema.avro").unwrap(), FileType::Avro);
+        assert_eq!(FileType::try_from("data.jsonl").unwrap(), FileType::Jsonl);
+        assert_eq!(FileType::try_from("data.ndjson").unwrap(), FileType::Jsonl);
         assert_eq!(FileType::try_from("data.xlsx").unwrap(), FileType::Xlsx);
         assert_eq!(FileType::try_from("data.yaml").unwrap(), FileType::Yaml);
         assert_eq!(FileType::try_from("data.yml").unwrap(), FileType::Yaml);
@@ -176,6 +193,7 @@ mod tests {
             FileType::Avro,
             FileType::Csv,
             FileType::Json,
+            FileType::Jsonl,
             FileType::Orc,
         ] {
             assert!(t.supports_pipeline_conversion_input(), "{t}");
@@ -190,6 +208,7 @@ mod tests {
             FileType::Parquet,
             FileType::Csv,
             FileType::Json,
+            FileType::Jsonl,
             FileType::Orc,
             FileType::Avro,
             FileType::Xlsx,
@@ -207,6 +226,7 @@ mod tests {
             FileType::Csv,
             FileType::Orc,
             FileType::Json,
+            FileType::Jsonl,
         ] {
             assert!(t.supports_pipeline_display_input(), "{t}");
         }
@@ -221,6 +241,7 @@ mod tests {
             FileType::Avro,
             FileType::Csv,
             FileType::Json,
+            FileType::Jsonl,
         ] {
             assert!(t.supports_datafusion_file_read(), "{t}");
         }

@@ -16,8 +16,8 @@ use crate::pipeline::Step;
 use crate::pipeline::VecRecordBatchReader;
 use crate::pipeline::avro;
 use crate::pipeline::csv::DataframeCsvWriter;
-use crate::pipeline::json::DataframeJsonPrettyWriter;
 use crate::pipeline::json::DataframeJsonWriter;
+use crate::pipeline::json::DataframeJsonlWriter;
 use crate::pipeline::parquet;
 use crate::pipeline::write::WriteArgs;
 use crate::pipeline::write::write_record_batches_from_reader;
@@ -53,9 +53,9 @@ impl DataFrameWriter {
     }
 }
 
-/// Writes a [`DataFrame`] to Parquet, CSV, or JSON by delegating to [`DataframeParquetWriter`],
-/// [`DataframeCsvWriter`], and [`DataframeJsonWriter`] or [`DataframeJsonPrettyWriter`] when
-/// pretty-printing or non-sparse JSON emission is requested.
+/// Writes a [`DataFrame`] to Parquet, CSV, JSON, or JSON Lines by delegating to
+/// [`DataframeParquetWriter`], [`DataframeCsvWriter`], [`DataframeJsonWriter`] (array), or
+/// [`DataframeJsonlWriter`] (one object per line).
 pub async fn write_dataframe_pipeline_output(
     source: DataFrameSource,
     args: WriteArgs,
@@ -68,14 +68,8 @@ pub async fn write_dataframe_pipeline_output(
                 .await
         }
         FileType::Csv => DataframeCsvWriter { args }.execute(input).await,
-        FileType::Json => {
-            let needs_display_json = args.pretty.unwrap_or(false) || args.sparse == Some(false);
-            if needs_display_json {
-                DataframeJsonPrettyWriter { args }.execute(input).await
-            } else {
-                DataframeJsonWriter { args }.execute(input).await
-            }
-        }
+        FileType::Json => DataframeJsonWriter { args }.execute(input).await,
+        FileType::Jsonl => DataframeJsonlWriter { args }.execute(input).await,
         _ => Err(Error::PipelineExecutionError(
             PipelineExecutionError::UnsupportedOutputFileType(args.file_type),
         )),
@@ -109,7 +103,7 @@ pub(crate) async fn write_dataframe_to_path(
     };
 
     match output_file_type {
-        FileType::Parquet | FileType::Csv | FileType::Json => {
+        FileType::Parquet | FileType::Csv | FileType::Json | FileType::Jsonl => {
             write_dataframe_pipeline_output(source, write_args).await?;
         }
         FileType::Avro => {

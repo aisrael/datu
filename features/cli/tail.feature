@@ -30,6 +30,18 @@ Feature: Tail
     And the first line of the output should contain "one"
     And the first line of the output should contain "two"
 
+  Scenario: Tail JSON Lines default
+    When I run `datu tail fixtures/table.jsonl`
+    Then the command should succeed
+    And the first line of the output should contain "one"
+    And the output should contain "baz"
+
+  Scenario: Tail newline-delimited file named .json
+    When I run `datu tail fixtures/table_lines.json`
+    Then the command should succeed
+    And the first line of the output should contain "one"
+    And the output should contain "baz"
+
   Scenario: Tail JSON with -n 2
     When I run `datu tail fixtures/table.json -n 2`
     Then the command should succeed

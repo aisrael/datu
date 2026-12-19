@@ -250,7 +250,7 @@ pub(crate) async fn dataframe_pipeline_prepare_source(
     csv_has_header: Option<bool>,
 ) -> crate::Result<DataFrameSource> {
     let df = match input_file_type {
-        FileType::Parquet | FileType::Avro | FileType::Csv | FileType::Json => {
+        FileType::Parquet | FileType::Avro | FileType::Csv | FileType::Json | FileType::Jsonl => {
             read_dataframe_from_path(&input_path, input_file_type, csv_has_header).await?
         }
         other => {

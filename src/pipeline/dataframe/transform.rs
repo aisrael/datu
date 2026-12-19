@@ -95,7 +95,7 @@ pub async fn dataframe_apply_tail(
             let skip = total_rows.saturating_sub(number);
             Ok(df.limit(skip, Some(number))?)
         }
-        FileType::Csv | FileType::Json | FileType::Avro | FileType::Orc => {
+        FileType::Csv | FileType::Json | FileType::Jsonl | FileType::Avro | FileType::Orc => {
             let all = df.collect().await?;
             let batches = tail_batches(all, tail_n);
             Ok(SessionContext::new().read_batches(batches)?)
@@ -121,7 +121,7 @@ pub async fn dataframe_apply_sample(
             let batches = sample_from_reader(Box::new(batch_reader), total_rows, sample_n);
             Ok(SessionContext::new().read_batches(batches)?)
         }
-        FileType::Avro | FileType::Csv | FileType::Json | FileType::Orc => {
+        FileType::Avro | FileType::Csv | FileType::Json | FileType::Jsonl | FileType::Orc => {
             let source = DataFrameSource::new(df);
             let batch_reader = DataframeToRecordBatch::try_new(source).await?;
             let batches = reservoir_sample_from_reader(Box::new(batch_reader), sample_n);

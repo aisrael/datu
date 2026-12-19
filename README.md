@@ -43,6 +43,7 @@ cp -r .claude/skills/datu ~/.claude/skills/
 | ORC (`.orc`)                  |  ✓   |   ✓   |    —    |
 | CSV (`.csv`)                  |  ✓   |   ✓   |    ✓    |
 | JSON (`.json`)                |  ✓   |   ✓   |    ✓    |
+| JSON Lines (`.jsonl`, `.ndjson`) |  ✓   |   ✓   |    —    |
 | XLSX (`.xlsx`)                |  —   |   ✓   |    —    |
 | JSON (pretty)                 |  —   |   —   |    ✓    |
 | YAML                          |  —   |   —   |    ✓    |
@@ -51,7 +52,7 @@ cp -r .claude/skills/datu ~/.claude/skills/
 - **Write** — Output file formats for `concat`, `convert`, and `split`.
 - **Display** — Output format when printing to stdout (`schema`, `head`, `tail` via `--output`: csv, json, json-pretty, yaml).
 
-**File type detection:** By default, file types are inferred from extensions. Use `--input <TYPE>` (`-I`) to override input format detection, and `--output <TYPE>` (`-O`, `concat`, `convert`, and `split` only) to override output format detection. Valid types: `avro`, `csv`, `json`, `orc`, `parquet`, `xlsx`, `yaml`.
+**File type detection:** By default, file types are inferred from extensions. Use `--input <TYPE>` (`-I`) to override input format detection, and `--output <TYPE>` (`-O`, `concat`, `convert`, and `split` only) to override output format detection. Valid types: `avro`, `csv`, `json`, `jsonl` (or `ndjson`), `orc`, `parquet`, `xlsx`, `yaml`. A `.json` input file may hold a JSON array or one object per line. `.json` output is always a JSON array; use `.jsonl` for one object per line.
 
 **CSV options:** When reading CSV files, the `--input-headers` option controls whether the first row is treated as column names. Omitted or `--input-headers` means true (header present); `--input-headers=false` for headerless CSV. Applies to `concat`, `convert`, `count`, `schema`, `head`, `tail`, and `split`.
 
@@ -81,9 +82,9 @@ Perform the same conversion and column filtering.
 
 Convert data between supported formats. Input and output formats are inferred from file extensions, or can be specified explicitly with `--input` and `--output`.
 
-**Supported input formats:** Parquet (`.parquet`, `.parq`), Avro (`.avro`), CSV (`.csv`), JSON (`.json`), ORC (`.orc`).
+**Supported input formats:** Parquet (`.parquet`, `.parq`), Avro (`.avro`), CSV (`.csv`), JSON (`.json`), JSON Lines (`.jsonl`, `.ndjson`), ORC (`.orc`).
 
-**Supported output formats:** CSV (`.csv`), JSON (`.json`), Parquet (`.parquet`, `.parq`), Avro (`.avro`), ORC (`.orc`), XLSX (`.xlsx`).
+**Supported output formats:** CSV (`.csv`), JSON (`.json`), JSON Lines (`.jsonl`), Parquet (`.parquet`, `.parq`), Avro (`.avro`), ORC (`.orc`), XLSX (`.xlsx`).
 
 **Usage (CLI):**
 
@@ -150,6 +151,7 @@ datu convert data.parquet data.orc
 
 # Parquet, Avro, or JSON to JSON
 datu convert data.parquet data.json
+datu convert data.parquet data.jsonl   # one object per line
 ```
 
 ---

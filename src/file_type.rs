@@ -101,7 +101,7 @@ impl FileType {
     /// Whether files of this type can hold key/value metadata that datu can write.
     #[inline]
     pub fn supports_file_metadata(self) -> bool {
-        matches!(self, FileType::Parquet)
+        matches!(self, FileType::Parquet | FileType::Avro)
     }
 
     /// Output formats allowed for [`crate::pipeline::PipelineBuilder`] conversion.

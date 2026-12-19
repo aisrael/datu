@@ -24,7 +24,9 @@ use crate::cli::AvroCompression;
 use crate::pipeline::DataFrameSource;
 use crate::pipeline::Producer;
 use crate::pipeline::Step;
+use crate::pipeline::avro_header::add_user_metadata;
 use crate::pipeline::dataframe::DataframeToRecordBatch;
+use crate::pipeline::metadata::FileMetadata;
 use crate::pipeline::read::ReadArgs;
 use crate::pipeline::read::expect_file_type;
 use crate::pipeline::record_batch::BatchWriteSink;
@@ -53,6 +55,7 @@ impl Step for DataframeAvroWriter {
             self.args.path.as_str(),
             &mut reader,
             self.args.avro_compression.into(),
+            &self.args.metadata,
         )
     }
 }
@@ -184,6 +187,7 @@ pub fn write_record_batches(
     path: &str,
     reader: &mut dyn RecordBatchReader,
     codec: Option<CompressionCodec>,
+    metadata: &FileMetadata,
 ) -> Result<()> {
     let schema = reader.schema();
     if schema_has_int16(schema.as_ref()) {
@@ -192,10 +196,12 @@ pub fn write_record_batches(
             reader,
             compat_schema,
         };
-        write_record_batches_with_sink(path, &mut wrapper, move |p, s| AvroSink::new(p, s, codec))
+        write_record_batches_with_sink(path, &mut wrapper, move |p, s| AvroSink::new(p, s, codec))?;
     } else {
-        write_record_batches_with_sink(path, reader, move |p, s| AvroSink::new(p, s, codec))
+        write_record_batches_with_sink(path, reader, move |p, s| AvroSink::new(p, s, codec))?;
     }
+    // arrow-avro cannot write user metadata, so it is added to the finished file.
+    add_user_metadata(path, metadata)
 }
 
 struct AvroSink {
@@ -238,6 +244,7 @@ impl Step for RecordBatchAvroWriter {
             &self.args.path,
             &mut input,
             self.args.avro_compression.into(),
+            &self.args.metadata,
         )?;
         Ok(WriteResult)
     }
@@ -317,7 +324,13 @@ mod tests {
         let temp_dir = tempfile::tempdir().unwrap();
         let path = temp_dir.path().join("out.avro");
         let mut reader = VecRecordBatchReader::new(vec![batch]);
-        write_record_batches(path.to_str().unwrap(), &mut reader, None).unwrap();
+        write_record_batches(
+            path.to_str().unwrap(),
+            &mut reader,
+            None,
+            &FileMetadata::new(),
+        )
+        .unwrap();
         let file = std::fs::File::open(&path).unwrap();
         let avro_reader = ReaderBuilder::new()
             .build(BufReader::new(file))
@@ -352,7 +365,13 @@ mod tests {
         let temp_dir = tempfile::tempdir().unwrap();
         let path = temp_dir.path().join("out.avro");
         let mut reader = VecRecordBatchReader::new(vec![batch]);
-        write_record_batches(path.to_str().unwrap(), &mut reader, codec).unwrap();
+        write_record_batches(
+            path.to_str().unwrap(),
+            &mut reader,
+            codec,
+            &FileMetadata::new(),
+        )
+        .unwrap();
         let file = std::fs::File::open(&path).unwrap();
         let avro_reader = ReaderBuilder::new()
             .build(BufReader::new(file))

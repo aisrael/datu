@@ -1,6 +1,7 @@
 //! The `pipeline` module is the core of the datu crate.
 
 pub mod avro;
+mod avro_header;
 pub mod concat;
 pub mod csv;
 pub mod dataframe;

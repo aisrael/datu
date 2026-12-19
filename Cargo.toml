@@ -46,6 +46,7 @@ indicatif = "0.18"
 glob = "0.3"
 
 [dev-dependencies]
+apache-avro = { version = "0.23.0", features = ["snappy"] }
 criterion = "0.8.1"
 cucumber = "0.23.0"
 expectrl = "0.9.0"
@@ -55,6 +56,10 @@ tempfile = "3"
 
 [[bench]]
 name = "parquet_to_avro"
+harness = false
+
+[[bench]]
+name = "avro_metadata"
 harness = false
 
 [[test]]

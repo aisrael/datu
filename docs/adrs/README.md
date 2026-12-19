@@ -9,3 +9,4 @@ This folder holds the Architecture Decision Records (ADRs) for datu.
 ## Index
 
 - [0001 Add the JSON Lines file type](0001-jsonl-file-type.md)
+- [0002 Write Avro metadata by patching the file header](0002-avro-metadata-header-patch.md)

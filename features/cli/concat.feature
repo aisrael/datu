@@ -75,3 +75,10 @@ Feature: Concat
     When I run `datu concat fixtures/concat_part1.avro fixtures/concat_part2.avro $TEMPDIR/all_meta.parquet --metadata source:unit-test`
     Then the command should succeed
     And the file "$TEMPDIR/all_meta.parquet" should have Parquet metadata "source" = "unit-test"
+
+  Scenario: Concat two Avro files into Avro with --metadata
+    Given a file "fixtures/concat_part1.avro"
+    Given a file "fixtures/concat_part2.avro"
+    When I run `datu concat fixtures/concat_part1.avro fixtures/concat_part2.avro $TEMPDIR/all_meta.avro --metadata source:unit-test`
+    Then the command should succeed
+    And the file "$TEMPDIR/all_meta.avro" should have Avro metadata "source" = "unit-test"

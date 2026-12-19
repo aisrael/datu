@@ -14,10 +14,11 @@
 
 ### Highlights
 
-- **Parquet metadata**: `datu convert`, `concat` and `split` accept `--metadata KEY:VALUE` and
-  `--metadata-file PATH` (JSON, YAML or `.properties`, flat only) to write key/value metadata to
-  Parquet output. Parquet input keeps its metadata. `--metadata-file` replaces it; `--metadata`
-  overrides single keys.
+- **Parquet and Avro metadata**: `datu convert`, `concat` and `split` accept
+  `--metadata KEY:VALUE` and `--metadata-file PATH` (JSON, YAML or `.properties`, flat only) to
+  write key/value metadata to Parquet and Avro output. Parquet and Avro input keep their
+  metadata. `--metadata-file` replaces it; `--metadata` overrides single keys. See
+  `docs/adrs/0002-avro-metadata-header-patch.md`.
 
 - **JSON Lines**: New `jsonl` file type (`.jsonl`, `.ndjson`) for input and output.
 

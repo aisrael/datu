@@ -13,6 +13,7 @@ mod common;
 
 use common::TEMPDIR_PLACEHOLDER;
 use common::assert_avro_codec;
+use common::assert_avro_metadata;
 use common::assert_output_contains;
 use common::assert_parquet_codec;
 use common::assert_parquet_metadata;
@@ -402,6 +403,18 @@ fn file_should_have_parquet_metadata(
 fn file_should_not_have_parquet_metadata(world: &mut CliWorld, path: String, key: String) {
     let path_resolved = resolve_path(world, &path);
     assert_parquet_metadata(&path_resolved, &key, None);
+}
+
+#[then(regex = r#"^the file "(.+)" should have Avro metadata "(.+)" = "(.*)"$"#)]
+fn file_should_have_avro_metadata(world: &mut CliWorld, path: String, key: String, value: String) {
+    let path_resolved = resolve_path(world, &path);
+    assert_avro_metadata(&path_resolved, &key, Some(&value));
+}
+
+#[then(regex = r#"^the file "(.+)" should not have Avro metadata "(.+)"$"#)]
+fn file_should_not_have_avro_metadata(world: &mut CliWorld, path: String, key: String) {
+    let path_resolved = resolve_path(world, &path);
+    assert_avro_metadata(&path_resolved, &key, None);
 }
 
 #[then(regex = r#"^the file "(.+)" should contain:$"#)]

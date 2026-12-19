@@ -524,3 +524,62 @@ Feature: Convert
     Then the command should succeed
     And the file "$TEMPDIR/meta_d.parquet" should have Parquet metadata "source" = "unit-test"
     And the file "$TEMPDIR/meta_d.parquet" should not have Parquet metadata "old"
+
+  Scenario: CSV to Avro with --metadata
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta.avro --metadata source:unit-test --metadata url=http://example.com:8080/a=b`
+    Then the command should succeed
+    And the file "$TEMPDIR/meta.avro" should have Avro metadata "source" = "unit-test"
+    And the file "$TEMPDIR/meta.avro" should have Avro metadata "url" = "http://example.com:8080/a=b"
+    And the file "$TEMPDIR/meta.avro" should be a valid Avro file with codec "none"
+
+  Scenario: CSV to Avro with --metadata and a compression codec
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_snappy.avro --metadata source:unit-test --output-avro-compression snappy`
+    Then the command should succeed
+    And the file "$TEMPDIR/meta_snappy.avro" should have Avro metadata "source" = "unit-test"
+    And the file "$TEMPDIR/meta_snappy.avro" should be a valid Avro file with codec "snappy"
+
+  Scenario: CSV to Avro with --metadata-file
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_file.avro --metadata-file fixtures/metadata/flat.yaml`
+    Then the command should succeed
+    And the file "$TEMPDIR/meta_file.avro" should have Avro metadata "source" = "unit-test"
+    And the file "$TEMPDIR/meta_file.avro" should have Avro metadata "version" = "2"
+
+  Scenario: --metadata keys that start with avro. are rejected for Avro output
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_reserved.avro --metadata avro.schema:x`
+    Then the command should fail
+
+  Scenario: Parquet to Avro keeps the metadata of the Parquet file
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_p.parquet --metadata source:unit-test`
+    And I run `datu convert $TEMPDIR/meta_p.parquet $TEMPDIR/meta_p.avro --metadata version:3`
+    Then the command should succeed
+    And the file "$TEMPDIR/meta_p.avro" should have Avro metadata "source" = "unit-test"
+    And the file "$TEMPDIR/meta_p.avro" should have Avro metadata "version" = "3"
+
+  Scenario: Avro to Parquet keeps the metadata of the Avro file
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_a.avro --metadata source:unit-test`
+    And I run `datu convert $TEMPDIR/meta_a.avro $TEMPDIR/meta_a.parquet`
+    Then the command should succeed
+    And the file "$TEMPDIR/meta_a.parquet" should have Parquet metadata "source" = "unit-test"
+    And the file "$TEMPDIR/meta_a.parquet" should not have Parquet metadata "avro.schema"
+
+  Scenario: Avro to Avro keeps the metadata, and --metadata overrides one key
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_b.avro --metadata source:unit-test --metadata version:1`
+    And I run `datu convert $TEMPDIR/meta_b.avro $TEMPDIR/meta_c.avro --metadata version:2`
+    Then the command should succeed
+    And the file "$TEMPDIR/meta_c.avro" should have Avro metadata "source" = "unit-test"
+    And the file "$TEMPDIR/meta_c.avro" should have Avro metadata "version" = "2"
+
+  Scenario: --metadata-file replaces all metadata of an Avro input file
+    Given a file "fixtures/table.csv"
+    When I run `datu convert fixtures/table.csv $TEMPDIR/meta_d.avro --metadata old:1 --metadata source:old`
+    And I run `datu convert $TEMPDIR/meta_d.avro $TEMPDIR/meta_e.avro --metadata-file fixtures/metadata/flat.json`
+    Then the command should succeed
+    And the file "$TEMPDIR/meta_e.avro" should have Avro metadata "source" = "unit-test"
+    And the file "$TEMPDIR/meta_e.avro" should not have Avro metadata "old"

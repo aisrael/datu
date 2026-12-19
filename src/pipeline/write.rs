@@ -79,7 +79,9 @@ pub fn write_record_batches_from_reader(
             let file = std::fs::File::create(output_path).map_err(Error::IoError)?;
             display::write_record_batches_as_yaml(reader, file, sparse)?;
         }
-        FileType::Avro => avro::write_record_batches(output_path, reader, avro_compression.into())?,
+        FileType::Avro => {
+            avro::write_record_batches(output_path, reader, avro_compression.into(), metadata)?
+        }
         FileType::Orc => orc::write_record_batches(output_path, reader)?,
         FileType::Xlsx => xlsx::write_record_batch_to_xlsx(output_path, reader)?,
     }

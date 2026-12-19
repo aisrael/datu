@@ -186,6 +186,7 @@ impl FileMetadata {
     pub fn from_input_file(path: &str, file_type: FileType) -> Result<Self> {
         match file_type {
             FileType::Parquet => crate::pipeline::parquet::read_file_metadata(path),
+            FileType::Avro => crate::pipeline::avro_header::read_user_metadata(path),
             _ => Ok(Self::new()),
         }
     }
@@ -255,7 +256,17 @@ impl MetadataOptions {
         // reports that error with better context, so inherited metadata is just empty here.
         let inherited =
             FileMetadata::from_input_file(input_path, input_file_type).unwrap_or_default();
-        FileMetadata::resolve(inherited, &self.files, &self.pairs)
+        let metadata = FileMetadata::resolve(inherited, &self.files, &self.pairs)?;
+        if output_file_type == FileType::Avro
+            && let Some((key, _)) = metadata
+                .iter()
+                .find(|(key, _)| key.starts_with(crate::pipeline::avro_header::RESERVED_PREFIX))
+        {
+            return invalid(format!(
+                "metadata key '{key}' is reserved for Avro files: keys that start with 'avro.' are not allowed"
+            ));
+        }
+        Ok(metadata)
     }
 }
 
